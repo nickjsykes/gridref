@@ -1,0 +1,23 @@
+name = "fieldnotes-tiles"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+
+[vars]
+# Pages allowed to use the proxy: the live app and the local preview
+ALLOWED = "https://nickjsykes.github.io,http://localhost:8793"
+
+# Per phone: 600 tiles a minute is plenty for fast panning, and stops anyone draining the allowance
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 600, period = 60 }
+
+# The OS key is a secret, set once with:  npx wrangler secret put OS_KEY
+
+# Usage counts (POST /ping, GET /stats?key=...): one key per phone per day. Make it once with
+#   npx wrangler kv namespace create STATS
+# and paste the id it prints here. The stats page key is a secret:
+#   npx wrangler secret put STATS_KEY
+[[kv_namespaces]]
+binding = "STATS"
+id = "46a68e84214844a39b0ca5001e7b717a"

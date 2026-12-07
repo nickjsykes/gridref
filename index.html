@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Field Notes</title>
+<meta name="description" content="Find and share Ordnance Survey grid references on your phone.">
+<meta name="theme-color" content="#2e6560">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<!-- solid, not black-translucent: translucent made iOS give the home-screen app 47 px less than the
+     screen and leave an undrawn black strip along the bottom (390x844 iPhone: page 797 tall) -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Field Notes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<link rel="icon" href="icon-192.png?v=2">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=219">
+<link rel="stylesheet" href="app.css?v=219">
+</head>
+<body>
+<div id="map"></div>
+<div class="cross" aria-hidden="true"></div>
+
+<div class="top">
+  <form class="search" id="searchForm" autocomplete="off">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/></svg>
+    <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Grid ref, postcode or place" aria-label="Search">
+    <button type="submit">Go</button>
+  </form>
+</div>
+<div class="chips" id="chips"></div>
+<div class="subchips" id="subChips" hidden></div>
+<div class="results" id="results"></div>
+
+<div class="fabs">
+  <div class="pill">
+  <button class="fab" id="locBtn" aria-label="Show my location"><span class="acc" id="accBadge" hidden></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.5 3.5 3 11l7.6 2.4L13 21Z"/></svg>
+  </button>
+  <button class="fab" id="layersBtn" aria-label="Map style">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/></svg>
+  </button>
+  </div>
+</div>
+<div class="fabs left">
+  <div class="addmenu" id="addMenu">
+  <button class="fab" id="mapBtn" aria-label="Make a map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20Z"/><path d="M9 4v13.5M15 6.5V20"/></svg></button>
+  <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
+  <input type="file" id="photoPick" accept="image/*" hidden>
+  <button class="fab" id="areaBtn" aria-label="Measure an area"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7 12 3l7 5-2 11H7Z" fill="currentColor" fill-opacity=".18"/><circle cx="5" cy="7" r="1.6" fill="currentColor"/><circle cx="12" cy="3" r="1.6" fill="currentColor"/><circle cx="19" cy="8" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/><circle cx="7" cy="19" r="1.6" fill="currentColor"/></svg></button>
+  <button class="fab" id="measureBtn" aria-label="Measure a line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17 17 3l4 4L7 21Z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg></button>
+  <button class="fab" id="saveBtn" aria-label="Add a point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.3 7-12a7 7 0 0 0-14 0c0 5.7 7 12 7 12Z"/><circle cx="12" cy="10" r="2.6"/></svg></button>
+  </div>
+  <div class="pill">
+  <button class="fab" id="listBtn" aria-label="Notebook"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C9.5 4.6 6 4.3 3 5.3v13.4c3-1 6.5-.7 9 1.2 2.5-1.9 6-2.2 9-1.2V5.3c-3-1-6.5-.7-9 1.2Z"/><path d="M12 6.5v13.4"/></svg></button>
+  <button class="fab addbtn" id="addBtn" aria-label="Add a point, line or area" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+</div>
+<div class="layers" id="layers"></div>
+
+<section class="sheet" id="sheet">
+  <button class="grab" id="grab" aria-label="Show or hide details"><span></span><small class="more-hint">Lat/long · E/N · what3words</small></button>
+  <div class="refline">
+    <label class="big" for="hapticSw" data-copy="ref" aria-label="Copy grid reference"><span class="ref" id="ref">—</span></label>
+    <span class="placenote" id="placeNote"></span>
+  </div>
+  <div class="more">
+    <div class="meta">
+      <span class="from-me" id="fromMe"></span>
+    </div>
+    <div class="rows">
+      <label class="row" for="hapticSw" data-copy="ll"><span class="k">Lat / Long</span><span class="v" id="vLL"></span></label>
+      <label class="row" for="hapticSw" data-copy="en"><span class="k">E / N</span><span class="v" id="vEN"></span></label>
+      <a class="row" id="w3wRow" href="https://what3words.com/" target="_blank" rel="noopener"><span class="k">what3words</span><span class="v" id="vW3W"></span><span class="c" id="w3wAct"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><b>Open</b></span></a>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="shareBtn" aria-label="Share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
+    <button id="navBtn" aria-label="Navigate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z" fill="currentColor"/></svg>Navigate</button>
+    <button id="keepBtn" aria-label="Add to notebook" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s7-6.3 7-12a7 7 0 0 0-14 0c0 5.7 7 12 7 12Z"/><path d="M12 7v6M9 10h6"/></svg>Add</button>
+  <button class="aa" id="textBtn" aria-label="Text size"><svg viewBox="0 0 24 24" fill="currentColor"><text x="1" y="19" font-size="11" font-weight="700" font-family="-apple-system,sans-serif">A</text><text x="9" y="19" font-size="18" font-weight="700" font-family="-apple-system,sans-serif">A</text></svg></button>
+  </div>
+  <div class="measure" id="measure">
+    <div class="m-nums">
+      <div class="m-len"><small>Length</small><b id="mDist">0 m</b></div>
+      <div class="m-area"><small>Square metres</small><b id="mArea">—</b></div>
+      <div class="m-area"><small>Hectares</small><b id="mHa">—</b></div>
+    </div>
+    <div class="m-btns">
+      <button id="mAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Add point</button>
+      <button id="mUndo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
+      <button id="mDone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg>Cancel</button>
+      <button class="primary" id="mSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5Z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>Save</button>
+    </div>
+  </div>
+  <div class="movepanel" id="movePanel">
+    <div class="im-title"><b id="mvTitle"></b><span id="mvInfo"></span></div>
+    <p class="mvhint" id="mvHint"></p>
+    <div class="btns"><button type="button" id="mvCancel">Cancel</button><button type="button" class="primary" id="mvGo">Place here</button></div>
+  </div>
+  <div class="nav" id="nav">
+    <div class="nav-head">
+      <div><small>Going to</small><b id="navRef"></b></div>
+      <button type="button" id="navEnd">Done</button>
+    </div>
+    <div class="nav-body">
+      <svg class="dial" viewBox="-100 -100 200 200" aria-hidden="true">
+        <g id="rose">
+          <circle r="92" class="ring"/>
+          <path d="M0-92v14M0 78v14M-92 0h14M78 0h14" class="tick"/>
+          <text y="-60" class="n">N</text><text x="62" y="6">E</text><text y="72">S</text><text x="-62" y="6">W</text>
+        </g>
+        <g id="arrow"><path d="M0-70 26 30 0 14-26 30Z" class="arrow"/></g>
+      </svg>
+      <svg class="arrive" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><path d="M29 52 44 66 72 36"/></svg>
+      <div class="nav-nums">
+        <div class="dist" id="navDist">—</div>
+        <div class="head" id="navBrg"></div>
+        <div class="deg" id="navDeg"></div>
+        <div class="dim" id="navAcc"></div>
+      </div>
+    </div>
+    <div class="nav-hint" id="navHint"></div>
+  </div>
+</section>
+
+<div class="drawer" id="drawer">
+  <header>
+    <img class="bannerart" id="bannerArt" alt="" src="art/banner/all.svg">
+    <h2 class="dtitle"><span id="dTitle">Notebook</span> <small id="dSub">(on this phone only)</small></h2>
+  </header>
+  <div class="dtabs" id="dTabs" role="tablist"><button type="button" role="tab" data-tab="notes" class="on">Notes</button><button type="button" role="tab" data-tab="maps">Maps</button></div>
+  <div class="folderacts" id="folderActs" hidden><button type="button" id="folderMap">Show on map</button><button type="button" class="danger" id="folderDel">Delete folder</button></div>
+  <div class="list" id="list"></div>
+  <div class="list maplist" id="mapList"></div>
+  <p class="backup" id="backup"></p>
+  <div class="selbar" id="selBar"><button type="button" id="selCancel">Cancel</button><button type="button" class="primary" id="selGo">Export 0</button></div>
+  <div class="selbar" id="mapSelBar"><button type="button" id="mselCancel">Cancel</button><button type="button" class="danger" id="mselDel">Delete</button><button type="button" class="primary" id="mselShare">Share 0</button></div>
+  <footer>
+    <button id="closeDrawer">Close</button>
+    <button id="folderBack" hidden>‹ Back</button>
+    <button id="importBtn" class="nb">Import</button>
+    <button id="exportBtn" class="nb">Export</button>
+    <button id="mapSelBtn" class="mp">Select</button>
+    <button id="makeMapBtn" class="mp primary">Make a map</button>
+    <input type="file" id="importFile" accept=".csv,.zip,text/csv,text/plain,application/zip" hidden>
+  </footer>
+</div>
+
+<div class="modal" id="saveModal" hidden>
+  <form class="card" id="saveForm" autocomplete="off">
+    <div class="kind" id="ptKind" hidden><button type="button" data-k="line">Line</button><button type="button" data-k="area">Area</button></div>
+    <label>Name:<input id="ptName" enterkeyhint="next" autocomplete="off"></label>
+    <label>Notes:<textarea id="ptNotes" rows="4" autocomplete="off"></textarea></label>
+    <div class="phrow" id="ptPhotos"><div class="pthumbs" id="ptThumbs"></div><div class="phbtns"><button type="button" id="ptTake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></svg>Take photo</button><button type="button" id="ptPick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Add from phone</button></div></div>
+    <div class="pick" id="ptColour" aria-label="Colour"></div>
+    <div class="pick" id="ptShape" aria-label="Shape"></div>
+    <div class="edmove" id="ptMoveRow"><button type="button" id="ptMove">Move</button><button type="button" id="ptReshape">Reshape</button></div>
+    <div class="btns"><button type="button" id="ptCancel">Cancel</button><button type="submit" class="primary">Save</button></div>
+  </form>
+</div>
+<div class="modal" id="photoModal" hidden>
+  <div class="card">
+    <img id="photoOut" alt="Stamped photo" style="width:100%;border-radius:10px;display:block">
+    <div class="pthumbs viewstrip" id="photoStrip" hidden></div>
+    <div class="chiprow stampopts" id="stampOpts" hidden></div>
+    <input class="stampline" id="stampLine" placeholder="Message" autocomplete="off" maxlength="60" enterkeyhint="done" hidden>
+    <div class="btns three"><button type="button" id="photoClose">Close</button><button type="button" id="photoShare">Share</button><button type="button" class="primary" id="photoSave">Add</button></div>
+  </div>
+</div>
+<div class="modal" id="w3wModal" hidden>
+  <div class="card w3wcard">
+    <iframe id="w3wFrame" title="what3words" referrerpolicy="no-referrer"></iframe>
+    <p class="w3wnote">Your lat/long is copied (not the 3 words yet). Paste it into the what3words search above to see the 3 words.</p>
+    <div class="btns one"><button type="button" class="primary" id="w3wClose">Close</button></div>
+  </div>
+</div>
+<div class="modal sheetmenu" id="itemMenu" hidden>
+  <div class="card">
+    <div class="im-title"><b id="imName"></b><span id="imRef"></span></div>
+    <p class="im-notes" id="imNotes"></p>
+    <button type="button" id="imShow">Show on map</button>
+    <button type="button" id="imNav">Navigate</button>
+    <button type="button" id="imShare">Share</button>
+    <button type="button" id="imEdit">View &amp; edit</button>
+    <button type="button" id="imDel" class="danger">Delete</button>
+    <button type="button" id="imCancel" class="cancel">Cancel</button>
+  </div>
+</div>
+<div class="install" id="install" hidden>
+  <b id="instTitle">Install Field Notes</b>
+  <span id="instText"></span> <a href="install.html" class="instlink">Step by step ›</a>
+  <button type="button" id="instClose" aria-label="Dismiss">✕</button>
+</div>
+<!-- Share: a page of its own. The header says what's being shared; then where, maps, photos
+     and the message as it will arrive; Share at the bottom -->
+<div class="sharepage" id="shareModal" hidden>
+  <header class="shhead">
+    <div><b class="shref" id="shRef"></b><small id="shSub"></small></div>
+  </header>
+  <div class="shbody">
+    <section><h3>Where</h3><p class="shhint">Ways of saying where, in the message</p><div class="chiprow shchips row1" id="shOpts"></div></section>
+    <section><h3>Maps</h3><div class="shmaps" id="shPics"></div><button type="button" class="msedit" id="shAddMap"><b>+</b>Add map</button></section>
+    <section><h3>Photos</h3><div class="shphotos" id="shPhotos"></div><button type="button" class="msedit" id="shAddPhoto"><b>+</b>Add photo</button></section>
+    <section><h3>Message</h3><p class="shhint">This is what they'll get. Tap it to change it.</p><div class="chiprow shchips" id="shOpts2"></div>
+      <div class="bubble"><textarea id="shMsg" rows="4" autocomplete="off"></textarea><small id="shAtt"></small></div>
+      <button type="button" class="link" id="shReset" hidden>Back to the automatic message</button>
+      <p class="shhint wahint">For WhatsApp: press &ldquo;Share&rdquo;, then paste the message in.</p></section>
+  </div>
+  <footer class="shfoot"><button type="button" id="shCancel">Cancel</button><button type="button" class="primary" id="shGo">Share</button></footer>
+</div>
+<!-- Which reserve the notebook shows: opened from the pill under its title -->
+<div class="modal sheetmenu" id="resMenu" hidden>
+  <div class="card">
+    <div class="im-title"><b>Show</b></div>
+    <div class="reslist" id="resList"></div>
+    <button type="button" id="resCancel" class="cancel">Cancel</button>
+  </div>
+</div>
+<!-- A saved map full screen: a tap anywhere closes it -->
+<div class="mapview" id="mapView" hidden><img id="mapViewImg" alt="Map"></div>
+<!-- Sharing saved maps: the pictures and a message (title, note, grid refs) to change -->
+<div class="modal sheetmenu" id="mapShareModal" hidden>
+  <div class="card">
+    <div class="im-title"><b>Share</b></div>
+    <div class="mkpreviews mspics" id="msPics"></div>
+    <button type="button" class="msedit" id="msEdit" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8l-3-3L5 16Z"/><path d="M14 7l3 3"/></svg>Edit map</button>
+    <label class="mstext">Message to go with it<textarea id="msText" rows="6" autocomplete="off"></textarea></label>
+    <p class="shhint wahint">For WhatsApp: press &ldquo;Share&rdquo;, then paste the message in.</p>
+    <div class="btns"><button type="button" id="msCancel">Cancel</button><button type="button" class="primary" id="msGo">Share</button></div>
+  </div>
+</div>
+<!-- Picking on the map for export -->
+<div class="picframe" id="pickBar" hidden><div class="mktop"><b>Tap marks to pick them</b></div><div class="botbar"><button type="button" id="mpCancel">Cancel</button><button type="button" class="primary" id="mpGo">Export 0</button></div></div>
+<div class="modal sheetmenu" id="exportModal" hidden>
+  <div class="card">
+    <div class="im-title"><b>Export</b></div>
+    <div class="shopts">
+      <label><input type="radio" name="exf" value="csv"> <span>Spreadsheet (CSV)</span></label>
+      <label><input type="radio" name="exf" value="geojson"> <span>ArcGIS (GeoJSON)</span></label>
+    </div>
+    <div class="shopts">
+      <label><input type="radio" name="exs" value="all"> <span id="exAll">Everything</span></label>
+      <label><input type="radio" name="exs" value="pick"> <span>Pick from notebook</span></label>
+      <label><input type="radio" name="exs" value="map"> <span>Pick on map</span></label>
+    </div>
+    <div class="shopts"><label><input type="checkbox" id="exPhotos"> <span id="exPhotosLbl">Include photos</span></label></div>
+    <div class="btns"><button type="button" id="exCancel">Cancel</button><button type="button" class="primary" id="exGo">Export</button></div>
+  </div>
+</div>
+<div class="undo" id="undoBar" hidden><span id="undoText"></span><button type="button" id="undoBtn">Undo</button></div>
+<div class="toast" id="toast"></div>
+<!-- Tapping this switch's label gives a haptic tick on iPhone (iOS 18+); there's no vibrate API there -->
+<!-- Make a map: a frame over the map, tools along the bottom; Make renders the picture -->
+<div class="maker" id="maker" hidden>
+  <div class="mkframe" id="mkFrame"></div>
+  <div class="mkdraw" id="mkDraw"></div>
+  <div class="mktop">
+    <b id="mkHead">Make a map</b>
+    <button type="button" class="mkready" id="mkReady" hidden>1 ready ›</button>
+  </div>
+  <div class="mkbar">
+    <div class="mktools" id="mkTools">
+      <button type="button" data-t="move" class="on" aria-label="Move the map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>Move</button>
+      <button type="button" data-t="pen" aria-label="Draw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8l-3-3L5 16Z"/><path d="M14 7l3 3"/></svg>Draw</button>
+      <button type="button" data-t="text" aria-label="Label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Label</button>
+      <button type="button" data-t="sym" aria-label="Symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9.5 17V7h3.2a3 3 0 0 1 0 6H9.5" stroke-linecap="round"/></svg>Symbol</button>
+      <button type="button" id="mkUndo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
+    </div>
+    <div class="mkslot"><div class="mksyms" id="mkSyms" hidden></div><div class="mkcols" hidden id="mkCols"><button type="button" data-k="pen" class="mkkind on" aria-label="Line"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 17c4-8 8 2 16-8"/></svg></button><button type="button" data-k="arrow" class="mkkind" aria-label="Arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M10 5h9v9"/></svg></button><span class="mksep"></span><button type="button" data-c="#e03131" class="on" aria-label="Red" style="background:#e03131"></button><button type="button" data-c="#fcc419" aria-label="Yellow" style="background:#fcc419"></button><button type="button" data-c="#1c7ed6" aria-label="Blue" style="background:#1c7ed6"></button></div><p class="mkhint" id="mkHint">Pan and zoom to fit.</p><div class="mklabelbox" id="mkLabelBox" hidden><textarea id="mkLabelIn" rows="2" maxlength="80" placeholder="Type the label" autocomplete="off"></textarea><div class="mklbtns"><button type="button" id="mkLabelCancel">Cancel</button><button type="button" class="danger" id="mkLabelDel">Delete</button><button type="button" class="primary" id="mkLabelDone">Done</button></div></div></div>
+    <div class="mkrow">
+      <button type="button" id="mkCancel">Cancel</button>
+      <button type="button" id="mkLayers">Style</button>
+      <button type="button" id="mkMe">My dot</button>
+      <button type="button" class="primary" id="mkSend">Next</button>
+    </div>
+  </div>
+</div>
+<div class="modal" id="mkSendModal" hidden>
+  <form class="card" id="mkSendForm" autocomplete="off">
+    <label>Title:<input id="mkTitle" maxlength="60" autocomplete="off"></label>
+    <label>Note (optional):<textarea id="mkNote" rows="2" maxlength="160" autocomplete="off" placeholder="e.g. Park at the gate, keys in the box"></textarea></label>
+    <div class="mkpreviews" id="mkPreviews" hidden></div>
+    <p class="w3wnote" id="mkCount" hidden></p>
+    <div class="btns" id="mkBtnsMake"><button type="button" id="mkSendCancel">‹ Back</button><button type="submit" class="primary" id="mkMake">Make map</button></div>
+    <button type="button" class="msedit mkanother" id="mkAnother"><b>+</b>Add another map</button>
+    <div class="btns three" id="mkBtnsDone" hidden><button type="button" id="mkBackMap">‹ Back</button><button type="button" id="mkSaveSet">Save</button><button type="button" class="primary" id="mkShareSet">Send (1)</button></div>
+  </form>
+</div>
+<input type="checkbox" switch id="hapticSw" tabindex="-1" aria-hidden="true" style="position:fixed;left:-99px;top:0;opacity:0">
+
+<script src="vendor/leaflet/leaflet.js?v=219"></script>
+<script src="config.js?v=219"></script>
+<script src="osgb.js?v=219"></script>
+<script src="parse.js?v=219"></script>
+<script src="zip.js?v=219"></script>
+<script src="exif.js?v=219"></script>
+<script src="local.js?v=219"></script>
+<script src="app.js?v=219"></script>
+</body>
+</html>
